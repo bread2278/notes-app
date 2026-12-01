@@ -75,7 +75,13 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
 
 - Users see short friendly messages only (`friendly` in `lib/errors.ts`), as sonner toasts
   (`<Toaster />` in `app/layout.tsx`) or an inline Alert. Never show `error.message`.
-- `logDevError()` logs the full error and a stack trace in development only.
+- `logDevError()` logs the full error and a stack trace in development only. Production logs
+  are short tags with no user data, request bodies, URLs, or database error text.
+- Never log passwords, tokens, emails, note text, or full URLs (OAuth codes, the WeatherAPI key).
+  `next.config.ts` turns off Next's Server Function argument logging and hides `/auth/callback`
+  from request logs; don't enable `logging.fetches`.
+- Weather failures show details only in development; production shows "Weather unavailable
+  right now."
 - Wrap note queries in `runDb()` so the error simulation applies.
 
 ## Rate limiting

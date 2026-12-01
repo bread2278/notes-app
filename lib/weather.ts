@@ -1,5 +1,26 @@
 import "server-only";
+import { isDev } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+/** What production users see when weather fails; no internals. */
+const PUBLIC_WEATHER_ERROR = "Weather unavailable right now.";
+
+/**
+ * A failed lookup. In development the widget shows the detailed reason
+ * (status code + WeatherAPI's message, or a config problem) to help debug;
+ * in production it shows only PUBLIC_WEATHER_ERROR.
+ */
+function failure(devReason: string): WeatherResult {
+  return { ok: false, reason: isDev ? devReason : PUBLIC_WEATHER_ERROR };
+}
+
+/**
+ * Server log line. Production gets a short tag only; development also gets
+ * the details (e.g. database error text). Never pass URLs: they contain the key.
+ */
+function logWeatherError(tag: string, details?: string) {
+  console.error(isDev && details ? `[weather] ${tag}: ${details}` : `[weather] ${tag}`);
+}
 
 // Server-only: this module reads WEATHER_API_KEY. The `server-only` import
 // makes the build fail if a Client Component ever imports it, so the key
@@ -41,7 +62,7 @@ type CacheRow = {
  * `await connection()`), since this reads the clock.
  */
 export async function getCurrentWeather(city: string = WEATHER_CITY): Promise<WeatherResult> {
-  if (!city) return { ok: false, reason: "No city configured" };
+  if (!city) return failure("No city configured");
   const cacheKey = city.trim().toLowerCase();
   const db = createAdminClient();
 
@@ -58,15 +79,14 @@ export async function getCurrentWeather(city: string = WEATHER_CITY): Promise<We
     .maybeSingle<CacheRow>();
 
   if (readError) {
-    // PostgREST error messages don't contain keys; log code + message only.
-    console.error(`[weather] cache read failed (${readError.code}): ${readError.message}`);
+    logWeatherError("cache read failed", `(${readError.code}) ${readError.message}`);
     return fetchFromWeatherApi(city);
   }
 
   if (row) {
     const ageMs = Date.now() - new Date(row.fetched_at).getTime();
     if (ageMs < CACHE_TTL_MS) {
-      console.log(`[weather] cache hit for "${cacheKey}" (age ${Math.floor(ageMs / 60000)}m)`);
+      if (isDev) console.log(`[weather] cache hit for "${cacheKey}" (age ${Math.floor(ageMs / 60000)}m)`);
       return {
         ok: true,
         weather: {
@@ -96,8 +116,8 @@ export async function getCurrentWeather(city: string = WEATHER_CITY): Promise<We
     fetched_at: new Date().toISOString(),
   });
   if (writeError) {
-    console.error(`[weather] cache write failed (${writeError.code}): ${writeError.message}`);
-  } else {
+    logWeatherError("cache write failed", `(${writeError.code}) ${writeError.message}`);
+  } else if (isDev) {
     console.log(`[weather] cache ${row ? "stale" : "miss"} for "${cacheKey}" → fetched and cached`);
   }
   return result;
@@ -106,7 +126,10 @@ export async function getCurrentWeather(city: string = WEATHER_CITY): Promise<We
 /** Calls WeatherAPI.com directly (no cache). */
 async function fetchFromWeatherApi(city: string): Promise<WeatherResult> {
   const key = process.env.WEATHER_API_KEY;
-  if (!key) return { ok: false, reason: "Weather API key not set" };
+  if (!key) {
+    logWeatherError("WEATHER_API_KEY not set");
+    return failure("Weather API key not set");
+  }
 
   const url = new URL("https://api.weatherapi.com/v1/current.json");
   url.searchParams.set("key", key);
@@ -126,9 +149,8 @@ async function fetchFromWeatherApi(city: string): Promise<WeatherResult> {
       }
       // Belt and braces: strip the key if it ever appears in the message.
       message = message.split(key).join("[redacted]");
-      const reason = `Weather error ${res.status}: ${message}`;
-      console.error(`[weather] ${reason}`);
-      return { ok: false, reason };
+      logWeatherError(`WeatherAPI returned ${res.status}`, message);
+      return failure(`Weather error ${res.status}: ${message}`);
     }
     const data = await res.json();
     const icon: string = data.current.condition.icon; // e.g. "//cdn.weatherapi.com/..."
@@ -143,7 +165,7 @@ async function fetchFromWeatherApi(city: string): Promise<WeatherResult> {
       },
     };
   } catch {
-    console.error("[weather] Request to WeatherAPI failed");
-    return { ok: false, reason: "Weather unavailable" };
+    logWeatherError("request to WeatherAPI failed");
+    return failure("Weather unavailable (network error)");
   }
 }
