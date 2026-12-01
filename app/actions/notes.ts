@@ -23,24 +23,38 @@ export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: stri
 
 const NOT_LOGGED_IN = "You're logged out. Refresh the page and log in again.";
 
+/**
+ * The server Supabase client (acting as the logged-in user, so RLS applies)
+ * plus that user's id, or null when nobody is logged in.
+ *
+ * Every query below also filters by user_id. RLS already limits each user to
+ * their own notes; the explicit filter is defence in depth, so a disabled or
+ * missing policy can't expose or change another user's notes.
+ */
 async function getUserClient() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user ? supabase : null;
+  return user ? { supabase, userId: user.id } : null;
 }
 
 export async function createNoteAction(input: unknown): Promise<ActionResult<Note>> {
   const parsed = createNoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
 
-  const supabase = await getUserClient();
-  if (!supabase) return { ok: false, message: NOT_LOGGED_IN };
+  const session = await getUserClient();
+  if (!session) return { ok: false, message: NOT_LOGGED_IN };
+  const { supabase, userId } = session;
 
-  // user_id is filled in by the database default (auth.uid()); RLS checks it.
+  // user_id is set from the verified session (never from client input; the
+  // schema rejects a user_id field). RLS's with check also requires it.
   const { data, error } = await runDb<Note>(getSimulateDbError().writes, () =>
-    supabase.from("notes").insert(parsed.data).select().single(),
+    supabase
+      .from("notes")
+      .insert({ ...parsed.data, user_id: userId })
+      .select()
+      .single(),
   );
   if (error || !data) {
     logDevError("create note (server action)", error);
@@ -53,12 +67,19 @@ export async function updateNoteAction(input: unknown): Promise<ActionResult<Not
   const parsed = updateNoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
 
-  const supabase = await getUserClient();
-  if (!supabase) return { ok: false, message: NOT_LOGGED_IN };
+  const session = await getUserClient();
+  if (!session) return { ok: false, message: NOT_LOGGED_IN };
+  const { supabase, userId } = session;
 
   const { id, title, content } = parsed.data;
   const { data, error } = await runDb<Note>(getSimulateDbError().writes, () =>
-    supabase.from("notes").update({ title, content }).eq("id", id).select().single(),
+    supabase
+      .from("notes")
+      .update({ title, content })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select()
+      .single(),
   );
   if (error || !data) {
     // Also covers "no row": the id isn't this user's (RLS hides it).
@@ -72,14 +93,15 @@ export async function deleteNoteAction(input: unknown): Promise<ActionResult<{ i
   const parsed = deleteNoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
 
-  const supabase = await getUserClient();
-  if (!supabase) return { ok: false, message: NOT_LOGGED_IN };
+  const session = await getUserClient();
+  if (!session) return { ok: false, message: NOT_LOGGED_IN };
+  const { supabase, userId } = session;
 
   // .select() returns the deleted rows. A delete that matches nothing (a note
   // that isn't this user's, or one already deleted) is not an error to
   // Postgres, so check that exactly one row was actually removed.
   const { data, error } = await runDb<{ id: string }[]>(getSimulateDbError().writes, () =>
-    supabase.from("notes").delete().eq("id", parsed.data.id).select("id"),
+    supabase.from("notes").delete().eq("id", parsed.data.id).eq("user_id", userId).select("id"),
   );
   if (error || data?.length !== 1) {
     logDevError(

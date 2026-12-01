@@ -58,9 +58,14 @@ async function App() {
 
   const simulate = getSimulateDbError(); // always off outside development
 
-  // RLS limits this to the logged-in user's rows; no user_id filter is needed.
+  // RLS limits this to the logged-in user's rows. The explicit user_id filter
+  // is defence in depth in case RLS is ever disabled or a policy goes missing.
   const { data: notes, error } = await runDb<Note[]>(simulate.load, () =>
-    supabase.from("notes").select("*").order("created_at", { ascending: false }),
+    supabase
+      .from("notes")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
   );
   if (error) logDevError("load notes", error);
 

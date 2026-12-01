@@ -94,6 +94,8 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
   (`SUPABASE_SECRET_KEY`) is used **only** server-side via `lib/supabase/admin.ts`
   (which imports `server-only`), never with a `NEXT_PUBLIC_` prefix, and never for user data like `notes`.
 - This project does not auto-grant table access: every new table needs explicit `grant`s for the roles that use it.
-- Every query on `notes` must rely on RLS for access control; don't trust the client.
+- Every query on `notes` must rely on RLS for access control; don't trust the client. Also
+  filter by the session user's id (`.eq("user_id", userId)`, or set `user_id` on insert) as
+  defence in depth, and check affected row counts (a write that matches 0 rows is not an error).
 - Database schema changes go in `supabase/schema.sql` and are run by hand in the Supabase SQL editor.
 - Ask before each change so the user can review it.
