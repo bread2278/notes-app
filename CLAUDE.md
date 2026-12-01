@@ -37,6 +37,13 @@ lib/weather-stamp.ts server-only: weather stamp for new notes (WEATHER_CITY via 
 lib/themes.ts        color theme list (ids, names, descriptions, swatches); lib/use-theme.ts reads/sets it
 components/ThemePicker.tsx  "Theme" menu in the notes header (shadcn DropdownMenu radio items)
 public/theme-init.js applies the saved theme before first paint (blocking <script src> in layout.tsx)
+lib/site.ts          SITE_NAME, SITE_DESCRIPTION, SUPPORT_EMAIL, siteUrl() (from SITE_URL), brand colors
+app/privacy/         page.tsx: plain-language privacy policy (linked from login screen + footer);
+                     keep it in sync with SECURITY.md when data handling changes
+app/icon.svg, app/apple-icon.tsx, app/opengraph-image.tsx   favicon, home-screen icon, share image
+                     (the PNGs are rendered at build with next/og; lib/brand-mark.tsx draws the mark)
+app/sitemap.ts, app/robots.ts   /sitemap.xml and /robots.txt (robots blocks /auth/callback)
+README.md, LICENSE   project overview / setup, MIT license
 proxy.ts             Next.js 16 proxy (formerly middleware): refreshes the auth cookie on each request
 supabase/schema.sql  notes + weather_cache tables, grants, RLS; run by hand in the Supabase SQL editor
 ```
@@ -82,6 +89,7 @@ SUPABASE_SECRET_KEY=...    # server-only; without it the weather cache is skippe
 WEATHER_API_KEY=...        # server-only
 UPSTASH_REDIS_REST_URL=... # server-only; rate limiting (in-memory fallback without it)
 UPSTASH_REDIS_REST_TOKEN=...
+SITE_URL=...               # server-only; public URL for og:image, sitemap, robots (defaults to localhost)
 SIMULATE_DB_ERROR=false    # dev only: true = note saves/deletes fail, load = loading notes fails too
 ```
 

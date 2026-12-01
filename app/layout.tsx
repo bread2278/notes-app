@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import Link from "next/link";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { DEFAULT_THEME } from "@/lib/themes";
 import "./globals.css";
 
@@ -14,9 +16,20 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Absolute URLs (og:image, og:url) resolve against SITE_URL. The icon,
+// apple-icon, and opengraph-image files in app/ add their own tags.
 export const metadata: Metadata = {
-  title: "Notes",
-  description: "Private notes, backed by Supabase",
+  metadataBase: siteUrl(),
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -39,6 +52,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         {children}
+        <footer className="px-4 pt-2 pb-6 text-center text-xs text-muted-foreground">
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+            Privacy
+          </Link>
+          <span aria-hidden="true"> · </span>
+          <span>© 2026 Cayden · MIT License</span>
+        </footer>
         <Toaster position="bottom-center" />
       </body>
     </html>

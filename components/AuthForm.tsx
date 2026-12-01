@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { logInAction, signUpAction } from "@/app/actions/auth";
@@ -195,6 +196,12 @@ export default function AuthForm() {
             Continue with GitHub
           </Button>
         </form>
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Your notes are private.{" "}
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+            How we handle your data
+          </Link>
+        </p>
       </CardContent>
     </Card>
   );

@@ -330,8 +330,12 @@ Gaps:
 
 ## Privacy policy and data deletion
 
-**There is no privacy policy.** None is written, and none is linked from the
-app. One is needed before real users sign up (see [Deferred](#deferred)).
+**Privacy policy:** a plain-language page at `/privacy` (`app/privacy/page.tsx`),
+linked from the login screen and the site-wide footer. It covers the data below,
+that only the owner can see their notes, the 7-day recycle bin, and how to ask
+for account deletion (by email to `SUPPORT_EMAIL` in `lib/site.ts`). It hasn't
+been reviewed by a lawyer, and it doesn't name the hosting provider yet. Keep it
+in sync with this section when data handling changes.
 
 What the app actually stores or sends, based on the code:
 
@@ -450,7 +454,10 @@ Not done yet, roughly in priority order for tomorrow's deployment:
       per account), return the same response whether or not the email exists,
       and add the reset redirect URL to Supabase's allow list.
 - [ ] Self-service account deletion and data export.
-- [ ] Privacy policy, linked from the sign-up screen.
+- [x] ~~Privacy policy, linked from the sign-up screen.~~ Done: `/privacy`. Name the
+      hosting provider on it once deployed.
+- [ ] Set `SITE_URL` to the production URL, so share previews, the sitemap and
+      robots.txt don't point at `localhost`.
 - [ ] Rate limits on note writes (none in the app or the database today).
 - [ ] Multi-factor authentication (Supabase supports TOTP).
 - [ ] A salted or keyed hash (HMAC) for the per-account rate-limit key.
