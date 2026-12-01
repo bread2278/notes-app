@@ -31,9 +31,32 @@ alter table public.notes drop constraint if exists notes_not_empty;
 alter table public.notes add constraint notes_not_empty
   check (btrim(title) <> '' or btrim(content) <> '') not valid;
 
+-- Weather stamp: the weather in WEATHER_CITY when the note was created, set
+-- once by createNoteAction from the cached lookup. All null when the lookup
+-- failed. Only a city name is stored, never coordinates.
+alter table public.notes add column if not exists weather_temp_f    integer;
+alter table public.notes add column if not exists weather_temp_c    integer;
+alter table public.notes add column if not exists weather_condition text;
+alter table public.notes add column if not exists weather_city      text;
+
+alter table public.notes drop constraint if exists notes_weather_temps;
+alter table public.notes add constraint notes_weather_temps
+  check (weather_temp_f between -100 and 150 and weather_temp_c between -75 and 70) not valid;
+
+alter table public.notes drop constraint if exists notes_weather_text;
+alter table public.notes add constraint notes_weather_text
+  check (char_length(weather_condition) <= 100 and char_length(weather_city) <= 100) not valid;
+
 -- Let logged-in users touch the table at all; RLS below still limits them
 -- to their own rows. Logged-out (anon) users get no grant and no access.
-grant select, insert, update, delete on public.notes to authenticated;
+--
+-- UPDATE is granted per column: only the note text can change after insert.
+-- user_id, created_at, and the weather stamp are fixed once written, even for
+-- direct API calls with the publishable key. The table-level revoke first
+-- removes any older full-table UPDATE grant (it would override the columns).
+grant select, insert, delete on public.notes to authenticated;
+revoke update on public.notes from authenticated;
+grant update (title, content) on public.notes to authenticated;
 
 -- Turn on RLS: with no matching policy, every request is denied.
 alter table public.notes enable row level security;

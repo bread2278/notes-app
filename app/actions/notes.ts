@@ -17,6 +17,7 @@ import {
   firstIssue,
   updateNoteSchema,
 } from "@/lib/validation";
+import { getWeatherStamp } from "@/lib/weather-stamp";
 import type { Note } from "@/components/Notes";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -47,12 +48,16 @@ export async function createNoteAction(input: unknown): Promise<ActionResult<Not
   if (!session) return { ok: false, message: NOT_LOGGED_IN };
   const { supabase, userId } = session;
 
+  // Weather in WEATHER_CITY right now, from the shared cache. Null on any
+  // failure, in which case the note is saved without a stamp.
+  const stamp = await getWeatherStamp();
+
   // user_id is set from the verified session (never from client input; the
   // schema rejects a user_id field). RLS's with check also requires it.
   const { data, error } = await runDb<Note>(getSimulateDbError().writes, () =>
     supabase
       .from("notes")
-      .insert({ ...parsed.data, user_id: userId })
+      .insert({ ...parsed.data, ...stamp, user_id: userId })
       .select()
       .single(),
   );

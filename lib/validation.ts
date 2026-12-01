@@ -40,6 +40,21 @@ export const updateNoteSchema = z
   .strict()
   .refine(notFieldsEmpty, validationMessages.empty);
 
+/**
+ * Weather stamp saved on a new note. The values come from WeatherAPI (via the
+ * cache), not from the browser, but they're still checked before they're
+ * written; supabase/schema.sql enforces the same ranges.
+ */
+export const weatherStampSchema = z
+  .object({
+    weather_temp_f: z.number().int().min(-100).max(150),
+    weather_temp_c: z.number().int().min(-75).max(70),
+    weather_condition: z.string().trim().min(1).max(100),
+    weather_city: z.string().trim().min(1).max(100),
+  })
+  .strict();
+export type WeatherStamp = z.infer<typeof weatherStampSchema>;
+
 /** Deleting a note: just a valid id. */
 export const deleteNoteSchema = z.object({ id: noteIdSchema }).strict();
 

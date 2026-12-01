@@ -33,6 +33,7 @@ components/          AuthForm.tsx (email log in / sign up + Continue with GitHub
 lib/supabase/        client.ts (browser), server.ts (Server Components), proxy.ts (session refresh),
                      admin.ts (server-only, secret key / service_role; only for weather_cache)
 lib/weather.ts       server-only: WEATHER_CITY, weather_cache lookup (1h TTL), WeatherAPI.com fallback
+lib/weather-stamp.ts server-only: weather stamp for new notes (WEATHER_CITY via the same cache)
 lib/themes.ts        color theme list (ids, names, descriptions, swatches); lib/use-theme.ts reads/sets it
 components/ThemePicker.tsx  "Theme" menu in the notes header (shadcn DropdownMenu radio items)
 public/theme-init.js applies the saved theme before first paint (blocking <script src> in layout.tsx)
@@ -46,6 +47,13 @@ both in its own `<Suspense>`.
 
 Tables:
 - `notes`: per-user; `authenticated` has grants, RLS limits each user to their own rows.
+  UPDATE is granted per column (only the note text, and `deleted_at` once the recycle bin
+  exists), so `user_id`, `created_at` and the weather stamp can't change after insert.
+  New columns that users should edit need adding to that column grant.
+- Weather stamp (`weather_temp_f`, `weather_temp_c`, `weather_condition`, `weather_city`):
+  set once by `createNoteAction` from `getWeatherStamp()` (WEATHER_CITY, cached lookup, shares
+  the weather rate limit, 3 s timeout). Null on any failure; the note still saves. No location
+  or coordinates are used or stored.
 - `weather_cache`: one row per city (key `lower(trim(city))`), server-only. Only
   `service_role` has grants; `anon`/`authenticated` have none and RLS has no policies.
 

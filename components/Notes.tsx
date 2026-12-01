@@ -34,7 +34,18 @@ export type Note = {
   title: string;
   content: string;
   created_at: string;
+  /** Weather stamp from when the note was created; all null if the lookup failed. */
+  weather_temp_f: number | null;
+  weather_temp_c: number | null;
+  weather_condition: string | null;
+  weather_city: string | null;
 };
+
+/** "38°F · Light drizzle · Dickson", or null when the note has no stamp. */
+function weatherStamp(note: Note): string | null {
+  if (note.weather_temp_f === null || !note.weather_condition || !note.weather_city) return null;
+  return `${note.weather_temp_f}°F · ${note.weather_condition} · ${note.weather_city}`;
+}
 
 /** The action in flight; per-note actions carry the note id so only that button spins. */
 type Pending = "create" | "logout" | `save:${string}` | `delete:${string}`;
@@ -321,9 +332,17 @@ export default function Notes({
                         <h2 className="min-w-0 text-base font-semibold wrap-anywhere">
                           {note.title || "Untitled"}
                         </h2>
-                        <time dateTime={note.created_at} className="shrink-0 text-xs text-muted-foreground">
-                          {new Date(note.created_at).toLocaleString()}
-                        </time>
+                        <div className="flex shrink-0 flex-col sm:items-end">
+                          <time dateTime={note.created_at} className="text-xs text-muted-foreground">
+                            {new Date(note.created_at).toLocaleString()}
+                          </time>
+                          {weatherStamp(note) && (
+                            <p className="text-xs text-muted-foreground">
+                              <span className="sr-only">Weather when written: </span>
+                              {weatherStamp(note)}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       {note.content && (
                         <p className="whitespace-pre-wrap text-sm leading-relaxed text-card-foreground/90 wrap-break-word">

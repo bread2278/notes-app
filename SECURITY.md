@@ -111,6 +111,16 @@ hand in the Supabase SQL editor; it is not applied automatically).
     can't reassign a note to someone else
   - delete: `using ((select auth.uid()) = user_id)`
 
+**Column-level UPDATE grant.** `authenticated` may update only `title` and
+`content` (plus `deleted_at`, see [Recycle bin](#privacy-policy-and-data-deletion)).
+`user_id`, `created_at` and the weather stamp columns can't change after insert, even
+through direct API calls. INSERT is still table-wide, so a user calling the API
+directly could write a made-up weather stamp on their own new note. That only
+affects their own data, and CHECK constraints bound the values (temperatures in
+range, text ≤ 100 characters). The app itself only stores stamps built on the
+server from the cached WeatherAPI lookup and checked with Zod
+(`weatherStampSchema`).
+
 **Defence in depth in the app.** RLS is the main control, but the app also
 scopes every query to the verified session user (commit `bc497da`), so a
 disabled or missing policy wouldn't expose other users' notes through the app:
@@ -325,6 +335,7 @@ What the app actually stores or sends, based on the code:
 | Email, password hash, sign-in timestamps | Supabase Auth (`auth.users`) | Until the account is deleted |
 | GitHub identity (the profile data GitHub returns at sign-in) | Supabase Auth | Until the account is deleted |
 | Note title, text, `created_at` | Supabase `public.notes` | Until the note or account is deleted |
+| Weather stamp on each note (temperature, condition, city: always the fixed `WEATHER_CITY`, never the user's location) | Supabase `public.notes` | Same as the note |
 | Client IP address | Upstash rate-limit keys | At most the length of the rule's window (up to 1 hour) |
 | SHA-256 of the email (truncated, **unsalted**) | Upstash rate-limit keys | Up to 15 minutes |
 | Session tokens | Browser cookies | Until log out or expiry |
