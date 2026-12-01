@@ -10,9 +10,12 @@ platform) instead of assuming it is set up correctly.
 Checked against the live site on 2026-12-01: plain HTTP redirects to HTTPS
 (308), and every response sends HSTS, the CSP (with this project's real
 Supabase URL in `connect-src`), `X-Content-Type-Options`, `Referrer-Policy`
-and `Permissions-Policy`, with no `X-Powered-By`. Everything else was tested
-locally. Settings that live in the Vercel and Supabase dashboards can't be
-seen from outside; the ones still to confirm are under [Deferred](#deferred).
+and `Permissions-Policy`, with no `X-Powered-By`; robots.txt, sitemap.xml and
+the Open Graph tags use the production URL (`SITE_URL`). The maintainer
+confirmed the dashboard settings: the Upstash variables are set in Vercel,
+Supabase's Site URL and redirect URLs and the GitHub OAuth app point at the
+production URL (GitHub sign-in works live), and a two-account RLS test passed
+in production. What's still to confirm is under [Deferred](#deferred).
 
 ## Reporting a vulnerability
 
@@ -151,8 +154,10 @@ grants access by mistake, browser roles still see nothing.
 (secret key, bypasses RLS) is imported only by `lib/weather.ts`.
 
 **Verification.** RLS was checked by hand with two test accounts during lab
-step 4. **There are no automated tests** in this repository, for RLS or
-anything else.
+step 4, and again against the production project on 2026-12-01: a second user
+signed up from another state, and neither account could see the other's
+notes (reported by the maintainer). **There are no automated tests** in this
+repository, for RLS or anything else.
 
 ---
 
@@ -321,10 +326,14 @@ Gaps:
 
 - **No application-level encryption.** Note titles and text are stored as
   plain `text` in Postgres. Anyone with database access can read them:
-  Supabase project admins, the service-role key, or a database backup.
+  Supabase project admins or the service-role key.
+- **No backups.** The project is on Supabase's free plan, which has no
+  project backups (confirmed with Supabase, 2026-12-01). There are no backup
+  copies of notes, and nothing can be restored after accidental deletion or
+  data loss. Scheduled backups are under [Deferred](#deferred).
 - **Passwords** are hashed by Supabase Auth (bcrypt). The app never sees a
   stored hash.
-- **Disk and backup encryption** is up to Supabase's infrastructure. It isn't
+- **Disk encryption** is up to Supabase's infrastructure. It isn't
   configured or verifiable from this repository.
 - **Upstash** keeps rate-limit keys (raw client IPs, hashed emails), which
   expire with their window.
@@ -379,8 +388,8 @@ What the app actually stores or sends, based on the code:
   visible. A trigger (`notes_set_deleted_at`) sets `deleted_at` to the
   database's own `now()`, so a direct API call can't backdate a note or push
   the date forward to keep it past 7 days. If pg_cron isn't enabled, binned
-  notes are hidden after 7 days but **not** erased. Copies can remain in
-  Supabase backups according to the project's backup plan.
+  notes are hidden after 7 days but **not** erased. The current Supabase plan
+  has no backups, so an erased note is gone for good (no copies remain).
 - **Accounts:** there is **no self-service account deletion** and no data
   export. Today an operator has to delete the user in the Supabase Dashboard
   (Authentication → Users). `on delete cascade` on `notes.user_id` then
@@ -431,28 +440,21 @@ missing control to this document.
 
 ## Deferred
 
-Not done yet. The app has been live on Vercel since 2026-12-01; the deployment
-items that could be checked from outside (HTTPS, headers, the CSP's Supabase
-URL) are verified and removed from this list.
+Not done yet. The app has been live on Vercel since 2026-12-01. Deployment items
+that are done (HTTPS and headers, `SITE_URL`, Upstash variables, Supabase and
+GitHub OAuth redirect URLs, the production RLS test) have been removed.
 
 **Deployment follow-ups**
-- [ ] **Set `SITE_URL`** to `https://notes-app-hazel-xi-42.vercel.app` in Vercel
-      (Settings → Environment Variables, Production) and redeploy. Checked on
-      2026-12-01: the live robots.txt, sitemap.xml and `og:url` / `og:image`
-      tags still point at `http://localhost:3000`. These pages are built
-      statically, so the variable must be present at **build** time.
-- [ ] Confirm the settings that can't be seen from outside the dashboards:
-  - the Upstash variables are set in Vercel, so rate limits don't fall back
-    to the per-process in-memory store;
-  - Supabase Auth's Site URL and redirect allow list, and the GitHub OAuth
-    app's callback, use the production URL (and `localhost` is removed from
-    production settings);
-  - Supabase Auth settings: email confirmation on, minimum password length,
-    Auth rate limits;
-  - RLS re-tested with two accounts against the production project.
+- [ ] Re-check the Supabase project's Auth settings: email confirmation on,
+      minimum password length, Auth rate limits.
 - [ ] Confirm Vercel overwrites `x-forwarded-for` (needed for trustworthy
       per-IP limits; Vercel documents that it does) and check whether its
       request logs record the `/auth/callback?code=…` query string.
+- [ ] **Scheduled backups.** The Supabase free plan has none, so accidental
+      deletion, a bad schema change, or a bug in the purge job can't be undone.
+      Supabase's Pro plan adds scheduled daily backups. When they're turned on,
+      update `/privacy` and this document: backups would keep copies of erased
+      notes for the backup retention period.
 
 **Features and controls**
 - [ ] **Password reset.** Not built. When it is, rate-limit it (per IP and

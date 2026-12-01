@@ -69,8 +69,8 @@ export default function PrivacyPage() {
               choose <strong>Delete forever</strong> to erase it right away.
             </li>
             <li>
-              Backups kept by our database provider may still hold copies for a limited time after
-              that.
+              We don&apos;t keep backups of the database, so once a note is erased it&apos;s gone for
+              good and can&apos;t be recovered.
             </li>
           </ul>
         </section>
