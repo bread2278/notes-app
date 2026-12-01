@@ -75,11 +75,17 @@ export async function deleteNoteAction(input: unknown): Promise<ActionResult<{ i
   const supabase = await getUserClient();
   if (!supabase) return { ok: false, message: NOT_LOGGED_IN };
 
-  const { error } = await runDb<null>(getSimulateDbError().writes, () =>
-    supabase.from("notes").delete().eq("id", parsed.data.id),
+  // .select() returns the deleted rows. A delete that matches nothing (a note
+  // that isn't this user's, or one already deleted) is not an error to
+  // Postgres, so check that exactly one row was actually removed.
+  const { data, error } = await runDb<{ id: string }[]>(getSimulateDbError().writes, () =>
+    supabase.from("notes").delete().eq("id", parsed.data.id).select("id"),
   );
-  if (error) {
-    logDevError("delete note (server action)", error);
+  if (error || data?.length !== 1) {
+    logDevError(
+      "delete note (server action)",
+      error ?? new Error(`Delete matched ${data?.length ?? 0} rows (expected 1)`),
+    );
     return { ok: false, message: friendly.deleteNote };
   }
   return { ok: true, data: { id: parsed.data.id } };
