@@ -15,6 +15,8 @@ export const validationMessages = {
   contentTooLong: `Notes can be up to ${NOTE_CONTENT_MAX.toLocaleString("en-US")} characters.`,
   empty: "Add a title or some text first.",
   badId: "That note couldn't be found. Refresh the page and try again.",
+  badEmail: "Enter a valid email address.",
+  badPassword: "Enter a password (up to 72 characters).",
 } as const;
 
 const title = z.string().trim().max(NOTE_TITLE_MAX, validationMessages.titleTooLong);
@@ -40,6 +42,20 @@ export const updateNoteSchema = z
 
 /** Deleting a note: just a valid id. */
 export const deleteNoteSchema = z.object({ id: noteIdSchema }).strict();
+
+/**
+ * Email + password for log in and sign up. Supabase Auth applies its own rules
+ * (e.g. minimum password length) on top; 72 is bcrypt's maximum.
+ */
+export const credentialsSchema = z
+  .object({
+    email: z.email(validationMessages.badEmail).max(254, validationMessages.badEmail),
+    password: z
+      .string()
+      .min(1, validationMessages.badPassword)
+      .max(72, validationMessages.badPassword),
+  })
+  .strict();
 
 /**
  * Query string of /auth/callback. Supabase's PKCE auth code is a short opaque

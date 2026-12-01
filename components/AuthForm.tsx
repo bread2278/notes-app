@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { logInAction, signUpAction } from "@/app/actions/auth";
 import { friendly, logDevError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -48,22 +49,25 @@ export default function AuthForm() {
       return;
     }
     start(mode);
-    const supabase = createClient();
 
-    if (mode === "login") {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        logDevError("log in", error);
-        toast.error(friendly.logIn);
-      } else startRefresh(() => router.refresh());
-    } else {
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
-        logDevError("sign up", error);
-        toast.error(friendly.signUp);
-      } else if (!data.session)
-        setMessage("Account created. Check your inbox to confirm your email, then log in.");
-      else startRefresh(() => router.refresh());
+    // Both run on the server (rate limited + validated); failures, including
+    // "too many attempts", come back as friendly messages.
+    try {
+      if (mode === "login") {
+        const result = await logInAction({ email, password });
+        if (!result.ok) toast.error(result.message);
+        else startRefresh(() => router.refresh());
+      } else {
+        const result = await signUpAction({ email, password });
+        if (!result.ok) toast.error(result.message);
+        else if (result.data.needsConfirmation)
+          setMessage("Account created. Check your inbox to confirm your email, then log in.");
+        else startRefresh(() => router.refresh());
+      }
+    } catch (error) {
+      // e.g. the network dropped before the server answered.
+      logDevError(mode === "login" ? "log in" : "sign up", error);
+      toast.error(mode === "login" ? friendly.logIn : friendly.signUp);
     }
     setPending(null);
   }

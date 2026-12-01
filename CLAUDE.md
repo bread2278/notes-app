@@ -63,6 +63,8 @@ NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 SUPABASE_SECRET_KEY=...    # server-only; without it the weather cache is skipped
 WEATHER_API_KEY=...        # server-only
+UPSTASH_REDIS_REST_URL=... # server-only; rate limiting (in-memory fallback without it)
+UPSTASH_REDIS_REST_TOKEN=...
 SIMULATE_DB_ERROR=false    # dev only: true = note saves/deletes fail, load = loading notes fails too
 ```
 
@@ -75,6 +77,19 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
   (`<Toaster />` in `app/layout.tsx`) or an inline Alert. Never show `error.message`.
 - `logDevError()` logs the full error and a stack trace in development only.
 - Wrap note queries in `runDb()` so the error simulation applies.
+
+## Rate limiting
+
+- `lib/rate-limit.ts` (server-only): Upstash Redis sliding windows when `UPSTASH_REDIS_REST_*`
+  are set, otherwise an in-memory fallback (per process, dev only). Limits live in `RULES`:
+  login 5 per account and 20 per IP per 15 min, sign-up 5 per IP per hour, weather 60 per IP
+  per minute. Upstash errors fail open.
+- Log in and sign up run as Server Actions (`app/actions/auth.ts`) so they can be limited;
+  GitHub OAuth stays client-side. Limit hits return friendly "please wait N minutes" messages.
+- Never rate-limit in `proxy.ts`; static assets must stay unlimited.
+- There is no password reset flow yet; add a limit when one is built.
+- Supabase Auth's own rate limits (Dashboard → Authentication → Rate Limits) still guard direct
+  API calls that bypass the app.
 
 ## Input validation
 

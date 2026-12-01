@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { clientIp, rateLimit, waitText } from "@/lib/rate-limit";
 import { getCurrentWeather } from "@/lib/weather";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -7,6 +8,18 @@ import { Card } from "@/components/ui/card";
 // text and icon reach the browser — never the API key.
 export default async function WeatherWidget() {
   await connection(); // fetch on every page load, never at build time
+
+  // Per-IP limit on weather lookups (lib/rate-limit.ts). Over the limit, skip
+  // the cache/WeatherAPI entirely and show a short friendly note.
+  const limit = await rateLimit("weatherByIp", await clientIp());
+  if (!limit.success) {
+    return (
+      <Card size="sm" role="status" className="px-3 py-1.5 text-xs text-muted-foreground">
+        Weather is taking a short break. Refresh in {waitText(limit.retryAfterSeconds)}.
+      </Card>
+    );
+  }
+
   const result = await getCurrentWeather();
 
   if (!result.ok) {
