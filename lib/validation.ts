@@ -6,6 +6,12 @@ import { z } from "zod";
 // supabase/schema.sql, because the publishable key lets anyone call Supabase
 // directly and skip this app's server.
 
+/**
+ * Days a note stays in Recently deleted. The purge job in supabase/schema.sql
+ * uses the same number ("interval '7 days'"); change both together.
+ */
+export const BIN_DAYS = 7;
+
 export const NOTE_TITLE_MAX = 200;
 export const NOTE_CONTENT_MAX = 20_000;
 
@@ -55,8 +61,11 @@ export const weatherStampSchema = z
   .strict();
 export type WeatherStamp = z.infer<typeof weatherStampSchema>;
 
-/** Deleting a note: just a valid id. */
-export const deleteNoteSchema = z.object({ id: noteIdSchema }).strict();
+/**
+ * Moving a note to the bin, restoring it, or deleting it forever: just a
+ * valid id. Ownership and bin state are checked in the query (and by RLS).
+ */
+export const noteRefSchema = z.object({ id: noteIdSchema }).strict();
 
 /**
  * Email + password for log in and sign up. Supabase Auth applies its own rules

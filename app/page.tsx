@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import AuthForm from "@/components/AuthForm";
 import Notes, { type Note } from "@/components/Notes";
+import { BIN_DAYS } from "@/lib/validation";
 import WeatherWidget from "@/components/WeatherWidget";
 import { LoginSkeleton, NotesSkeleton, WeatherSkeleton } from "@/components/Skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -69,6 +70,8 @@ async function App() {
   );
   if (error) logDevError("load notes", error);
 
+  const { active, deleted } = splitNotes(notes ?? []);
+
   return (
     <>
       {error && (
@@ -79,9 +82,26 @@ async function App() {
       <Notes
         key={user.id}
         email={user.email ?? ""}
-        initialNotes={notes ?? []}
+        initialNotes={active}
+        initialDeleted={deleted}
         loadFailed={!!error}
       />
     </>
   );
+}
+
+/**
+ * Splits active notes from Recently deleted (most recently binned first).
+ * Anything binned more than BIN_DAYS ago is hidden even if the hourly purge
+ * job in supabase/schema.sql hasn't removed it yet.
+ */
+function splitNotes(all: Note[]) {
+  // App is request-time only (await connection()), so reading the clock is fine.
+  const cutoff = Date.now() - BIN_DAYS * 24 * 60 * 60 * 1000;
+  return {
+    active: all.filter((n) => !n.deleted_at),
+    deleted: all
+      .filter((n) => n.deleted_at && Date.parse(n.deleted_at) > cutoff)
+      .sort((a, b) => Date.parse(b.deleted_at!) - Date.parse(a.deleted_at!)),
+  };
 }

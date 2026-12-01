@@ -9,6 +9,8 @@ export const isDev = process.env.NODE_ENV === "development";
 export const friendly = {
   saveNote: "Couldn't save your note. Try again.",
   deleteNote: "Couldn't delete your note. Try again.",
+  restoreNote: "Couldn't restore your note. Try again.",
+  deleteForever: "Couldn't permanently delete your note. Try again.",
   loadNotes: "Couldn't load your notes. Try refreshing the page.",
   logIn: "Couldn't log you in. Check your email and password and try again.",
   signUp: "Couldn't create your account. Try again.",

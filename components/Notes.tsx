@@ -7,7 +7,9 @@ import { NotepadTextIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   createNoteAction,
-  deleteNoteAction,
+  deleteForeverAction,
+  restoreNoteAction,
+  trashNoteAction,
   updateNoteAction,
   type ActionResult,
 } from "@/app/actions/notes";
@@ -26,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import RecentlyDeleted from "@/components/RecentlyDeleted";
 import ThemePicker from "@/components/ThemePicker";
 
 export type Note = {
@@ -39,6 +42,8 @@ export type Note = {
   weather_temp_c: number | null;
   weather_condition: string | null;
   weather_city: string | null;
+  /** Set when the note is in Recently deleted (the database picks the time). */
+  deleted_at: string | null;
 };
 
 /** "38°F · Light drizzle · Dickson", or null when the note has no stamp. */
@@ -48,21 +53,32 @@ function weatherStamp(note: Note): string | null {
 }
 
 /** The action in flight; per-note actions carry the note id so only that button spins. */
-type Pending = "create" | "logout" | `save:${string}` | `delete:${string}`;
+export type Pending =
+  | "create"
+  | "logout"
+  | `save:${string}`
+  | `delete:${string}`
+  | `restore:${string}`
+  | `purge:${string}`;
 
 export default function Notes({
   email,
   initialNotes,
+  initialDeleted,
   loadFailed = false,
 }: {
   email: string;
+  /** Active notes, newest first. */
   initialNotes: Note[];
+  /** Recently deleted notes (binned in the last BIN_DAYS days), most recent first. */
+  initialDeleted: Note[];
   /** Loading notes failed, so an empty list doesn't mean "no notes yet". */
   loadFailed?: boolean;
 }) {
   const router = useRouter();
   const supabase = createClient();
   const [notes, setNotes] = useState<Note[]>(initialNotes);
+  const [deleted, setDeleted] = useState<Note[]>(initialDeleted);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -164,10 +180,14 @@ export default function Notes({
     setPending(null);
   }
 
+  /**
+   * "Delete" moves the note to Recently deleted (no confirm: Undo and Restore
+   * make it reversible). The toast's Undo lasts 5 seconds; Recently deleted
+   * is the no-time-limit way back for BIN_DAYS days.
+   */
   async function deleteNote(id: string) {
-    if (!confirm("Delete this note?")) return;
     setPending(`delete:${id}`);
-    const result = await run("delete note", friendly.deleteNote, () => deleteNoteAction({ id }));
+    const result = await run("delete note", friendly.deleteNote, () => trashNoteAction({ id }));
     if (!result.ok) {
       toast.error(result.message);
     } else {
@@ -175,17 +195,60 @@ export default function Notes({
       // notes left, the empty-state button or the new-note Title field.
       const index = notes.findIndex((n) => n.id === id);
       const neighbor = notes[index + 1] ?? notes[index - 1];
+      const binned = result.data;
       flushSync(() => {
-        setNotes(notes.filter((n) => n.id !== id));
+        setNotes((list) => list.filter((n) => n.id !== id));
+        setDeleted((list) => [binned, ...list.filter((n) => n.id !== id)]);
         setPending(null);
       });
       const target = neighbor
         ? editButtons.current.get(neighbor.id)
         : (emptyStateButton.current ?? composerTitle.current);
       target?.focus();
-      toast.success("Note deleted.");
+      toast("Note deleted", {
+        duration: 5000,
+        action: { label: "Undo", onClick: () => void restoreNote(id) },
+      });
     }
     setPending(null);
+  }
+
+  /** Undo / Restore: back into the list, in created_at order. */
+  async function restoreNote(id: string): Promise<boolean> {
+    setPending(`restore:${id}`);
+    const result = await run("restore note", friendly.restoreNote, () => restoreNoteAction({ id }));
+    setPending(null);
+    if (!result.ok) {
+      toast.error(result.message);
+      return false;
+    }
+    const restored = result.data;
+    flushSync(() => {
+      setDeleted((list) => list.filter((n) => n.id !== id));
+      setNotes((list) =>
+        [...list.filter((n) => n.id !== id), restored].sort(
+          (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+        ),
+      );
+    });
+    toast.success("Note restored.");
+    return true;
+  }
+
+  /** Delete forever (after the dialog in RecentlyDeleted confirms). */
+  async function deleteForever(id: string): Promise<boolean> {
+    setPending(`purge:${id}`);
+    const result = await run("delete forever", friendly.deleteForever, () =>
+      deleteForeverAction({ id }),
+    );
+    setPending(null);
+    if (!result.ok) {
+      toast.error(result.message);
+      return false;
+    }
+    flushSync(() => setDeleted((list) => list.filter((n) => n.id !== id)));
+    toast.success("Note permanently deleted.");
+    return true;
   }
 
   async function logOut() {
@@ -387,6 +450,14 @@ export default function Notes({
           ))}
         </ul>
       )}
+
+      <RecentlyDeleted
+        notes={deleted}
+        busy={busy}
+        pending={pending}
+        onRestore={restoreNote}
+        onDeleteForever={deleteForever}
+      />
     </div>
   );
 }

@@ -47,16 +47,49 @@ alter table public.notes drop constraint if exists notes_weather_text;
 alter table public.notes add constraint notes_weather_text
   check (char_length(weather_condition) <= 100 and char_length(weather_city) <= 100) not valid;
 
+-- Recycle bin: null = active note; set = in "Recently deleted" since then.
+-- RLS below doesn't look at this column, so binned notes stay owner-only.
+-- The pg_cron job at the end of this file permanently deletes notes that
+-- have been in the bin for more than 7 days.
+alter table public.notes add column if not exists deleted_at timestamptz;
+
+create index if not exists notes_user_deleted_idx on public.notes (user_id, deleted_at);
+
+-- The database, not the client, decides when a note was binned: new notes
+-- can't start out binned, binning stamps now(), and an already-binned note
+-- keeps its original time (so the 7-day clock can't be reset or backdated
+-- through direct API calls).
+create or replace function public.notes_set_deleted_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.deleted_at := null;
+  elsif new.deleted_at is not null then
+    new.deleted_at := coalesce(old.deleted_at, now());
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists notes_set_deleted_at on public.notes;
+create trigger notes_set_deleted_at
+  before insert or update of deleted_at on public.notes
+  for each row execute function public.notes_set_deleted_at();
+
 -- Let logged-in users touch the table at all; RLS below still limits them
 -- to their own rows. Logged-out (anon) users get no grant and no access.
 --
--- UPDATE is granted per column: only the note text can change after insert.
--- user_id, created_at, and the weather stamp are fixed once written, even for
--- direct API calls with the publishable key. The table-level revoke first
--- removes any older full-table UPDATE grant (it would override the columns).
+-- UPDATE is granted per column: only the note text and the recycle-bin flag
+-- can change after insert. user_id, created_at, and the weather stamp are
+-- fixed once written, even for direct API calls with the publishable key.
+-- The table-level revoke first removes any older full-table UPDATE grant
+-- (it would override the column list).
 grant select, insert, delete on public.notes to authenticated;
 revoke update on public.notes from authenticated;
-grant update (title, content) on public.notes to authenticated;
+grant update (title, content, deleted_at) on public.notes to authenticated;
 
 -- Turn on RLS: with no matching policy, every request is denied.
 alter table public.notes enable row level security;
@@ -110,3 +143,27 @@ grant select, insert, update on public.weather_cache to service_role;
 -- Second lock: RLS on with no policies, so anon/authenticated get nothing even
 -- if someone grants them access later. service_role bypasses RLS.
 alter table public.weather_cache enable row level security;
+
+
+-- ---------------------------------------------------------------------------
+-- Recycle bin purge: every hour, permanently delete notes that have been in
+-- "Recently deleted" for more than 7 days. Runs inside the database, so it
+-- doesn't depend on app traffic, a deployment, or a secret. The app also
+-- hides anything older than 7 days, so a late run is never visible.
+--
+-- Needs the pg_cron extension. If `create extension` fails with a permission
+-- error, turn it on in Dashboard -> Database -> Extensions -> pg_cron instead,
+-- then re-run this file. Scheduling under the same name replaces the job, so
+-- re-running is safe. Check it with: select * from cron.job;
+-- ---------------------------------------------------------------------------
+
+create extension if not exists pg_cron;
+
+select cron.schedule(
+  'purge-deleted-notes',
+  '0 * * * *',
+  $$delete from public.notes where deleted_at < now() - interval '7 days'$$
+);
+
+-- Make the API see new columns right away.
+notify pgrst, 'reload schema';

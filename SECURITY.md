@@ -112,7 +112,12 @@ hand in the Supabase SQL editor; it is not applied automatically).
   - delete: `using ((select auth.uid()) = user_id)`
 
 **Column-level UPDATE grant.** `authenticated` may update only `title` and
-`content` (plus `deleted_at`, see [Recycle bin](#privacy-policy-and-data-deletion)).
+`content`, plus `deleted_at` for the recycle bin (see
+[Privacy policy and data deletion](#privacy-policy-and-data-deletion)). Binned
+notes are ordinary rows to RLS, so they stay owner-only. Restore, Delete
+forever and edits also check the bin state in the query
+(`.is("deleted_at", null)` / `.not("deleted_at", "is", null)`), and
+`noteRefSchema` (Zod) requires a UUID id.
 `user_id`, `created_at` and the weather stamp columns can't change after insert, even
 through direct API calls. INSERT is still table-wide, so a user calling the API
 directly could write a made-up weather stamp on their own new note. That only
@@ -334,7 +339,7 @@ What the app actually stores or sends, based on the code:
 |---|---|---|
 | Email, password hash, sign-in timestamps | Supabase Auth (`auth.users`) | Until the account is deleted |
 | GitHub identity (the profile data GitHub returns at sign-in) | Supabase Auth | Until the account is deleted |
-| Note title, text, `created_at` | Supabase `public.notes` | Until the note or account is deleted |
+| Note title, text, `created_at` | Supabase `public.notes` | Until the note or account is deleted; a note in Recently deleted is kept up to 7 days, then purged hourly |
 | Weather stamp on each note (temperature, condition, city: always the fixed `WEATHER_CITY`, never the user's location) | Supabase `public.notes` | Same as the note |
 | Client IP address | Upstash rate-limit keys | At most the length of the rule's window (up to 1 hour) |
 | SHA-256 of the email (truncated, **unsalted**) | Upstash rate-limit keys | Up to 15 minutes |
@@ -354,9 +359,21 @@ What the app actually stores or sends, based on the code:
 
 **Deletion:**
 
-- **Single notes:** users can delete their own notes in the app. It's a hard
-  `DELETE`, with no soft-delete or trash. Copies can remain in Supabase
-  backups according to the project's backup plan.
+- **Single notes (recycle bin):** "Delete" sets `deleted_at` and moves the
+  note to Recently deleted. It is **not** erased yet: it stays in the database,
+  readable only by its owner (RLS doesn't look at `deleted_at`), until one of:
+  - the user clicks **Delete forever** (confirmed in a dialog; a hard `DELETE`
+    that `deleteForeverAction` only allows on a note that's already binned), or
+  - the hourly **pg_cron** job `purge-deleted-notes` runs
+    `delete from public.notes where deleted_at < now() - interval '7 days'`.
+    The job runs as the database owner and bypasses RLS, which it needs to
+    purge every user's old notes; it can only delete binned notes past 7 days.
+  The app also hides binned notes older than 7 days, so a late job is never
+  visible. A trigger (`notes_set_deleted_at`) sets `deleted_at` to the
+  database's own `now()`, so a direct API call can't backdate a note or push
+  the date forward to keep it past 7 days. If pg_cron isn't enabled, binned
+  notes are hidden after 7 days but **not** erased. Copies can remain in
+  Supabase backups according to the project's backup plan.
 - **Accounts:** there is **no self-service account deletion** and no data
   export. Today an operator has to delete the user in the Supabase Dashboard
   (Authentication → Users). `on delete cascade` on `notes.user_id` then

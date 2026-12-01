@@ -50,6 +50,12 @@ Tables:
   UPDATE is granted per column (only the note text, and `deleted_at` once the recycle bin
   exists), so `user_id`, `created_at` and the weather stamp can't change after insert.
   New columns that users should edit need adding to that column grant.
+- Recycle bin: `deleted_at` null = active. Delete → `trashNoteAction` (toast with 5 s Undo),
+  Recently deleted → `restoreNoteAction` / `deleteForeverAction` (AlertDialog confirm; only on
+  binned notes). Trigger `notes_set_deleted_at` sets the time with the database's `now()`.
+  pg_cron job `purge-deleted-notes` hard-deletes notes binned more than 7 days ago, hourly;
+  `page.tsx` also hides them. `BIN_DAYS` in `lib/validation.ts` must match the job's interval.
+  `components/RecentlyDeleted.tsx` is the section UI.
 - Weather stamp (`weather_temp_f`, `weather_temp_c`, `weather_condition`, `weather_city`):
   set once by `createNoteAction` from `getWeatherStamp()` (WEATHER_CITY, cached lookup, shares
   the weather rate limit, 3 s timeout). Null on any failure; the note still saves. No location
