@@ -293,7 +293,9 @@ Gaps:
   `frame-ancestors 'none'` (no framing), and no `X-Powered-By`.
 - **CSP weakness:** `script-src 'self' 'unsafe-inline'` (plus `'unsafe-eval'`
   in development). The app doesn't use nonces, so that Partial Prerendering
-  keeps working. As a result, the CSP would **not** stop an injected inline
+  keeps working. The app's own pre-paint theme script is a same-origin file
+  (`public/theme-init.js`), not an inline script, so it would keep working
+  under a stricter nonce-based policy. As a result, the CSP would **not** stop an injected inline
   script. It still restricts where scripts load from and where the page can
   connect (`connect-src 'self'` plus this project's Supabase origin).
 
@@ -326,6 +328,7 @@ What the app actually stores or sends, based on the code:
 | Client IP address | Upstash rate-limit keys | At most the length of the rule's window (up to 1 hour) |
 | SHA-256 of the email (truncated, **unsalted**) | Upstash rate-limit keys | Up to 15 minutes |
 | Session tokens | Browser cookies | Until log out or expiry |
+| Chosen color theme (`tempered`, `paper`, `ink` or `crimson`) | Browser `localStorage` (`theme`) | Until the user clears site data; never sent to the server |
 
 - The email hash is pseudonymous, not anonymous: because it's unsalted,
   anyone with access to Redis and a list of candidate emails could match

@@ -33,6 +33,9 @@ components/          AuthForm.tsx (email log in / sign up + Continue with GitHub
 lib/supabase/        client.ts (browser), server.ts (Server Components), proxy.ts (session refresh),
                      admin.ts (server-only, secret key / service_role; only for weather_cache)
 lib/weather.ts       server-only: WEATHER_CITY, weather_cache lookup (1h TTL), WeatherAPI.com fallback
+lib/themes.ts        color theme list (ids, names, descriptions, swatches); lib/use-theme.ts reads/sets it
+components/ThemePicker.tsx  "Theme" menu in the notes header (shadcn DropdownMenu radio items)
+public/theme-init.js applies the saved theme before first paint (blocking <script src> in layout.tsx)
 proxy.ts             Next.js 16 proxy (formerly middleware): refreshes the auth cookie on each request
 supabase/schema.sql  notes + weather_cache tables, grants, RLS; run by hand in the Supabase SQL editor
 ```
@@ -107,6 +110,17 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
   ids are UUIDs). Forms mirror the limits with `maxLength`; `supabase/schema.sql` enforces the
   same limits with CHECK constraints, since the publishable key allows direct Supabase calls.
 - `/auth/callback` query params are validated with `oauthCallbackSchema` before use.
+
+## Themes
+
+- Four themes: Tempered (default), Paper, Ink, Crimson. Colors are CSS variables in
+  `[data-theme=...]` blocks in `app/globals.css`, so every shadcn component follows them.
+  `dark:` utilities apply to every theme except Paper.
+- The choice is stored in `localStorage.theme`. `public/theme-init.js` sets `<html data-theme>`
+  before the first paint (no flash). It's a same-origin file, not an inline script, so it
+  needs no CSP change; don't swap it for an inline script or `next-themes`.
+- Adding or renaming a theme: update `lib/themes.ts`, `public/theme-init.js`, and
+  `app/globals.css`. Every text pair must meet 4.5:1, and `--input`/`--ring` 3:1.
 
 ## Security headers
 

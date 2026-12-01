@@ -2,9 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode follows the OS setting, as the app did before shadcn was added.
-   (shadcn's default is a `.dark` class, which nothing in this app sets.) */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* `dark:` utilities apply in the dark themes (every theme except Paper).
+   <html data-theme> is set before the first paint by public/theme-init.js. */
+@custom-variant dark (&:where([data-theme]:not([data-theme="paper"]) *));
 
 @theme inline {
   --color-background: var(--background);
@@ -53,83 +53,133 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* ---------------------------------------------------------------------------
+   Color themes. lib/themes.ts lists them for the Theme menu; public/theme-init.js
+   applies the saved one. Every text pair here meets WCAG AA (4.5:1), and field
+   edges (--input) and focus rings (--ring) meet 3:1 against cards and the page.
+   Tempered is also the fallback before/without JavaScript.
+   --------------------------------------------------------------------------- */
+
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  /* Field and outline-button edges: >= 3:1 against white cards (WCAG 1.4.11).
-     shadcn's default (0.922) measured 1.26:1. */
-  --input: oklch(0 0 0 / 45%);
-  /* Focus ring: >= 3:1 against white cards and the page (WCAG 1.4.11).
-     shadcn's default (0.708 at 50 percent) was nearly invisible. */
-  --ring: oklch(0.45 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Thin line along the top of every card; "none" turns it off. */
+  --card-accent: none;
+  /* Gradient for the "My notes" heading; "none" keeps plain text. */
+  --heading-gradient: none;
+  /* Heated titanium: straw gold -> bronze -> purple -> blue. */
+  --heat: linear-gradient(90deg, #d9b36a, #b87a3d, #9b5fe0, #5b7be0);
+
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--card-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --chart-1: var(--primary);
+  --chart-2: var(--muted-foreground);
+  --chart-3: var(--ring);
+  --chart-4: var(--input);
+  --chart-5: var(--secondary);
 }
 
-@media (prefers-color-scheme: dark) {
-:root {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  /* Field and outline-button edges: >= 3:1 against dark cards (WCAG 1.4.11).
-     shadcn's default (white at 15 percent) measured 1.57:1. */
-  --input: oklch(1 0 0 / 40%);
-  /* Focus ring: >= 3:1 against dark cards and the page (WCAG 1.4.11).
-     shadcn's default (0.556 at 50 percent) measured 1.89:1. */
-  --ring: oklch(0.8 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+:root,
+[data-theme="tempered"] {
+  color-scheme: dark;
+  --background: #0d0b12;
+  --foreground: #dcdee4;
+  --card: #16131d;
+  --card-foreground: #dcdee4;
+  --popover: #16131d;
+  --popover-foreground: #dcdee4;
+  --primary: #7c4ddb;
+  --primary-foreground: #ffffff; /* 5.3:1 (silver would be 3.96:1) */
+  --secondary: #221d2c;
+  --secondary-foreground: #dcdee4;
+  --muted: #221d2c;
+  --muted-foreground: #a39fae;
+  --accent: #221d2c;
+  --accent-foreground: #dcdee4;
+  --destructive: #f87171;
+  --border: rgb(220 222 228 / 12%);
+  --input: #6e6880;
+  --ring: #b08cf5;
+  --card-accent: var(--heat);
+  --heading-gradient: var(--heat);
 }
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #f5f5f5;
+  --card-foreground: #111111;
+  --popover: #f5f5f5;
+  --popover-foreground: #111111;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e8e8;
+  --secondary-foreground: #111111;
+  --muted: #e8e8e8;
+  --muted-foreground: #595959;
+  --accent: #e8e8e8;
+  --accent-foreground: #111111;
+  --destructive: #c81e1e;
+  --border: #e0e0e0;
+  --input: #8a8a8a;
+  --ring: #111111;
+  --card-accent: none;
+  --heading-gradient: none;
+}
+
+[data-theme="ink"] {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #111111;
+  --card-foreground: #ffffff;
+  --popover: #111111;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #222222;
+  --secondary-foreground: #ffffff;
+  --muted: #222222;
+  --muted-foreground: #a3a3a3;
+  --accent: #222222;
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 14%);
+  --input: #6e6e6e;
+  --ring: #ffffff;
+  --card-accent: none;
+  --heading-gradient: none;
+}
+
+[data-theme="crimson"] {
+  color-scheme: dark;
+  --background: #0a0808;
+  --foreground: #f3eeee;
+  --card: #151010;
+  --card-foreground: #f3eeee;
+  --popover: #151010;
+  --popover-foreground: #f3eeee;
+  --primary: #dc2626;
+  --primary-foreground: #ffffff; /* 4.8:1 */
+  --secondary: #241a1a;
+  --secondary-foreground: #f3eeee;
+  --muted: #241a1a;
+  --muted-foreground: #b5a8a8;
+  --accent: #241a1a;
+  --accent-foreground: #f3eeee;
+  /* Lighter red than the button, so errors and focus rings stand apart. */
+  --destructive: #f87171;
+  --border: rgb(243 238 238 / 12%);
+  --input: #7d6767;
+  --ring: #fca5a5;
+  --card-accent: #dc2626;
+  --heading-gradient: none;
 }
 
 @layer base {
@@ -141,5 +191,40 @@
   }
   html {
     @apply font-sans;
+  }
+}
+@layer components {
+  /* Thin accent line along the top of each card (Tempered, Crimson). The
+     card clips its children, so the line follows the rounded corners. */
+  [data-slot="card"] {
+    position: relative;
+  }
+  [data-slot="card"]::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    background: var(--card-accent);
+    opacity: 0.75;
+    pointer-events: none;
+  }
+
+  /* Gradient heading text where the theme defines one (Tempered). Each stop
+     is >= 4.7:1 against the Tempered background. */
+  .heat-text {
+    background-image: var(--heading-gradient);
+    background-clip: text;
+    -webkit-background-clip: text;
+  }
+  [data-theme="tempered"] .heat-text {
+    color: transparent;
+  }
+  /* Windows High Contrast: plain system text instead of the gradient. */
+  @media (forced-colors: active) {
+    .heat-text {
+      background-image: none;
+      color: CanvasText;
+    }
   }
 }
