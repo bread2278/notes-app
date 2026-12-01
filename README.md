@@ -6,7 +6,7 @@ it's also a worked example of building a Next.js + Supabase app with real
 security controls (row-level security, server-side validation, rate limiting,
 a strict Content Security Policy).
 
-**Live:** _TBD (not deployed yet)_
+**Live:** <https://notes-app-hazel-xi-42.vercel.app> (hosted on [Vercel](https://vercel.com))
 
 ## Features
 

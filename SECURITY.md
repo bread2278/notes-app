@@ -6,9 +6,13 @@ It describes what the code does, and calls out anything that depends on
 configuration outside this repository (the Supabase project, the hosting
 platform) instead of assuming it is set up correctly.
 
-**Status: not deployed.** Everything below has been tested locally only
-(`npm run dev` and local production builds via `npm run build && npm run start`).
-Nothing has been checked on a real host yet. See [Deferred](#deferred).
+**Status: live on Vercel** at <https://notes-app-hazel-xi-42.vercel.app>.
+Checked against the live site on 2026-12-01: plain HTTP redirects to HTTPS
+(308), and every response sends HSTS, the CSP (with this project's real
+Supabase URL in `connect-src`), `X-Content-Type-Options`, `Referrer-Policy`
+and `Permissions-Policy`, with no `X-Powered-By`. Everything else was tested
+locally. Settings that live in the Vercel and Supabase dashboards can't be
+seen from outside; the ones still to confirm are under [Deferred](#deferred).
 
 ## Reporting a vulnerability
 
@@ -280,7 +284,7 @@ Gaps:
 - These rules cover the app's own logs. **The hosting platform and Supabase
   keep their own logs** (request paths, IP addresses, auth events), which this
   repository doesn't control. Whether the host's access logs record
-  `/auth/callback?code=…` hasn't been checked, because nothing is deployed.
+  `/auth/callback?code=…` (Vercel's request logs) hasn't been checked yet.
 - There is **no security audit log** in the app (for example a record of
   failed logins, lockouts, or note deletions), and no error tracking or
   alerting. Supabase's Auth logs in its dashboard are the only record of
@@ -292,12 +296,11 @@ Gaps:
 
 ### In transit
 
-- **Browser ↔ app:** the app doesn't terminate TLS; the host will. The app
-  sends `Strict-Transport-Security: max-age=63072000; includeSubDomains` (no
+- **Browser ↔ app:** Vercel terminates TLS. The app sends
+  `Strict-Transport-Security: max-age=63072000; includeSubDomains` (no
   `preload`) on every route, and in production the CSP adds
-  `upgrade-insecure-requests`. Browsers ignore HSTS over plain HTTP, so none
-  of this does anything until the app is served over HTTPS. **Not yet
-  verified on a real host.**
+  `upgrade-insecure-requests`. Verified on the live site on 2026-12-01: HTTP
+  redirects to HTTPS (308) and both headers are present.
 - **Server ↔ WeatherAPI:** hard-coded `https://api.weatherapi.com`.
 - **Server/browser ↔ Supabase, server ↔ Upstash:** HTTPS, but only because
   the URLs in the environment variables are `https://…`. The code doesn't
@@ -334,7 +337,7 @@ Gaps:
 linked from the login screen and the site-wide footer. It covers the data below,
 that only the owner can see their notes, the 7-day recycle bin, and how to ask
 for account deletion (by email to `SUPPORT_EMAIL` in `lib/site.ts`). It hasn't
-been reviewed by a lawyer, and it doesn't name the hosting provider yet. Keep it
+been reviewed by a lawyer. It names Vercel as the hosting provider. Keep it
 in sync with this section when data handling changes.
 
 What the app actually stores or sends, based on the code:
@@ -428,36 +431,34 @@ missing control to this document.
 
 ## Deferred
 
-Not done yet, roughly in priority order for tomorrow's deployment:
+Not done yet. The app has been live on Vercel since 2026-12-01; the deployment
+items that could be checked from outside (HTTPS, headers, the CSP's Supabase
+URL) are verified and removed from this list.
 
-**Deployment (not done at all)**
-- [ ] Deploy. Set every variable from `.env.example` in the host's
-      environment settings, including the Upstash variables, so that rate
-      limiting doesn't fall back to the per-process in-memory store.
-- [ ] Confirm HTTPS works and that HSTS, CSP and the other headers arrive on
-      the production domain. Check that the CSP's `connect-src` contains the
-      real Supabase URL (it's read at **build** time; if
-      `NEXT_PUBLIC_SUPABASE_URL` is missing during the build, it falls back to
-      `https://*.supabase.co`).
-- [ ] Add the production URL to Supabase Auth's Site URL / redirect allow
-      list and the GitHub OAuth app's callback, and remove `localhost` from
-      production settings.
-- [ ] Confirm the host overwrites `x-forwarded-for` (needed for trustworthy
-      per-IP limits) and check whether its access logs record the
-      `/auth/callback?code=…` query string.
-- [ ] Re-check the Supabase project's Auth settings: email confirmation on,
-      minimum password length, Auth rate limits.
-- [ ] Re-test RLS with two accounts against the production project.
+**Deployment follow-ups**
+- [ ] **Set `SITE_URL`** to `https://notes-app-hazel-xi-42.vercel.app` in Vercel
+      (Settings → Environment Variables, Production) and redeploy. Checked on
+      2026-12-01: the live robots.txt, sitemap.xml and `og:url` / `og:image`
+      tags still point at `http://localhost:3000`. These pages are built
+      statically, so the variable must be present at **build** time.
+- [ ] Confirm the settings that can't be seen from outside the dashboards:
+  - the Upstash variables are set in Vercel, so rate limits don't fall back
+    to the per-process in-memory store;
+  - Supabase Auth's Site URL and redirect allow list, and the GitHub OAuth
+    app's callback, use the production URL (and `localhost` is removed from
+    production settings);
+  - Supabase Auth settings: email confirmation on, minimum password length,
+    Auth rate limits;
+  - RLS re-tested with two accounts against the production project.
+- [ ] Confirm Vercel overwrites `x-forwarded-for` (needed for trustworthy
+      per-IP limits; Vercel documents that it does) and check whether its
+      request logs record the `/auth/callback?code=…` query string.
 
 **Features and controls**
 - [ ] **Password reset.** Not built. When it is, rate-limit it (per IP and
       per account), return the same response whether or not the email exists,
       and add the reset redirect URL to Supabase's allow list.
 - [ ] Self-service account deletion and data export.
-- [x] ~~Privacy policy, linked from the sign-up screen.~~ Done: `/privacy`. Name the
-      hosting provider on it once deployed.
-- [ ] Set `SITE_URL` to the production URL, so share previews, the sitemap and
-      robots.txt don't point at `localhost`.
 - [ ] Rate limits on note writes (none in the app or the database today).
 - [ ] Multi-factor authentication (Supabase supports TOTP).
 - [ ] A salted or keyed hash (HMAC) for the per-account rate-limit key.
@@ -467,7 +468,7 @@ Not done yet, roughly in priority order for tomorrow's deployment:
 **Process**
 - [ ] Automated tests, especially an RLS test with two users.
 - [ ] Dependabot (or similar) and `npm audit` in CI. There is no CI today;
-      the last manual audit (commit `5b8d20e`) found 0 vulnerabilities.
+      the last manual audit (commit `eac2dda`) found 0 vulnerabilities.
 - [ ] Turn on GitHub private vulnerability reporting.
 - [ ] Error tracking and alerting that keeps to the logging rules above.
 - [ ] Rotation schedule for the Supabase secret key, WeatherAPI key, and

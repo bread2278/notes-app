@@ -116,7 +116,7 @@ export default function PrivacyPage() {
             <li>Upstash: short-lived counters for limiting login attempts</li>
             <li>WeatherAPI.com: the weather for Dickson, Tennessee</li>
             <li>GitHub: only if you choose to sign in with GitHub</li>
-            <li>Our hosting provider, which runs the app</li>
+            <li>Vercel: hosts and runs the app</li>
           </ul>
         </section>
 
