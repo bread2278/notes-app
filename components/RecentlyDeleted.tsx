@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ChevronRightIcon, Trash2Icon } from "lucide-react";
 import type { Note, Pending } from "@/components/Notes";
+import { noteAge } from "@/lib/note-age";
 import { BIN_DAYS } from "@/lib/validation";
 import {
   AlertDialog,
@@ -99,7 +100,7 @@ export default function RecentlyDeleted({
                 const purgeOn = new Date(Date.parse(note.deleted_at!) + BIN_DAYS * DAY_MS);
                 return (
                   <li key={note.id}>
-                    <Card>
+                    <Card data-age={noteAge(note.created_at)}>
                       <CardContent className="flex flex-col gap-2">
                         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                           <h3 className="min-w-0 text-base font-semibold wrap-anywhere">{name}</h3>

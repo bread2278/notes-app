@@ -15,6 +15,7 @@ import {
 } from "@/app/actions/notes";
 import { friendly, logDevError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
+import { noteAge } from "@/lib/note-age";
 import { NOTE_CONTENT_MAX, NOTE_TITLE_MAX } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import {
@@ -345,7 +346,8 @@ export default function Notes({
         <ul className="flex flex-col gap-3">
           {notes.map((note) => (
             <li key={note.id}>
-              <Card>
+              {/* data-age: the card line "cools" with age in the Tempered theme only. */}
+              <Card data-age={noteAge(note.created_at)}>
                 <CardContent>
                   {editingId === note.id ? (
                     <div className="flex flex-col gap-2">

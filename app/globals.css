@@ -210,6 +210,22 @@
     pointer-events: none;
   }
 
+  /* Tempered only: a note's card line "cools" with age, like heated titanium
+     (lib/note-age.ts sets data-age). Only the line's color changes; other
+     cards (composer, weather) keep the gradient, and other themes ignore it. */
+  [data-theme="tempered"] [data-slot="card"][data-age="today"] {
+    --card-accent: #d9b36a; /* straw gold: under 24 hours */
+  }
+  [data-theme="tempered"] [data-slot="card"][data-age="week"] {
+    --card-accent: #b87a3d; /* bronze: under 7 days */
+  }
+  [data-theme="tempered"] [data-slot="card"][data-age="month"] {
+    --card-accent: #9b5fe0; /* purple: under 30 days */
+  }
+  [data-theme="tempered"] [data-slot="card"][data-age="older"] {
+    --card-accent: #5b7be0; /* cool blue: 30 days or more */
+  }
+
   /* Gradient heading text where the theme defines one (Tempered). Each stop
      is >= 4.7:1 against the Tempered background. */
   .heat-text {

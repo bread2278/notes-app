@@ -133,6 +133,9 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
 - The choice is stored in `localStorage.theme`. `public/theme-init.js` sets `<html data-theme>`
   before the first paint (no flash). It's a same-origin file, not an inline script, so it
   needs no CSP change; don't swap it for an inline script or `next-themes`.
+- Tempered only: each note card's 2px top line "cools" with the note's age (`data-age` from
+  `lib/note-age.ts`, elapsed time: under 24 h straw gold, 7 days bronze, 30 days purple, older
+  blue). Only `--card-accent` changes; other cards keep the gradient, other themes ignore it.
 - Adding or renaming a theme: update `lib/themes.ts`, `public/theme-init.js`, and
   `app/globals.css`. Every text pair must meet 4.5:1, and `--input`/`--ring` 3:1.
 
