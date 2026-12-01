@@ -108,6 +108,16 @@ can't affect production. `next dev` reloads `.env.local` automatically; refresh 
   same limits with CHECK constraints, since the publishable key allows direct Supabase calls.
 - `/auth/callback` query params are validated with `oauthCallbackSchema` before use.
 
+## Security headers
+
+- `next.config.ts` sends a Content-Security-Policy (no nonces, so Partial Prerendering still
+  works: `script-src 'self' 'unsafe-inline'`, plus `'unsafe-eval'` in dev only), HSTS
+  (2 years, includeSubDomains, no preload), nosniff, Referrer-Policy and Permissions-Policy, and
+  turns off `X-Powered-By`.
+- `connect-src` allows only `'self'` and this project's Supabase URL; `img-src` allows
+  `cdn.weatherapi.com`. Upstash and the WeatherAPI are server-side, so they're not in the CSP.
+  If you add a new browser-side service, add its origin to the matching directive.
+
 ## Rules
 
 - Never commit `.env.local` or any secret, and never print or log key values.
